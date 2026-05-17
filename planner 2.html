@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Матрица Эйзенхауэра — Мой День</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;700;900&family=Onest:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --border: rgba(255,255,255,0.07);
+
+    --q1-color: #ff4757;
+    --q1-glow: rgba(255,71,87,0.25);
+    --q1-soft: rgba(255,71,87,0.08);
+
+    --q2-color: #ffa502;
+    --q2-glow: rgba(255,165,2,0.25);
+    --q2-soft: rgba(255,165,2,0.08);
+
+    --q3-color: #1e90ff;
+    --q3-glow: rgba(30,144,255,0.25);
+    --q3-soft: rgba(30,144,255,0.08);
+
+    --q4-color: #2ed573;
+    --q4-glow: rgba(46,213,115,0.25);
+    --q4-soft: rgba(46,213,115,0.08);
+
+    --text: #f0f0f5;
+    --muted: #7a7a8c;
+    --radius: 16px;
+  }
+
+  body {
+    font-family: 'Onest', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 20px 60px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Background blobs */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(255,71,87,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -200px; right: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(30,144,255,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .app-wrapper { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 36px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .logo {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 900;
+    font-size: clamp(22px, 4vw, 34px);
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .logo span { color: var(--q1-color); }
+
+  .date-badge {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px 20px;
+    border-radius: 100px;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+
+  /* NOTIFICATION BANNER */
+  #notif-banner {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: rgba(46,213,115,0.1);
+    border: 1px solid rgba(46,213,115,0.3);
+    border-radius: 12px;
+    padding: 14px 20px;
+    margin-bottom: 28px;
+    font-size: 14px;
+    color: var(--q4-color);
+    animation: slideIn 0.4s ease;
+  }
+  #notif-banner.show { display: flex; }
+  #notif-banner .icon { font-size: 20px; }
+
+  #notif-denied {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255,71,87,0.08);
+    border: 1px solid rgba(255,71,87,0.25);
+    border-radius: 12px;
+    padding: 14px 20px;
+    margin-bottom: 28px;
+    font-size: 14px;
+    color: var(--q1-color);
+  }
+  #notif-denied.show { display: flex; }
+
+  /* NOTIF REQUEST BAR */
+  #notif-request {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 22px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+  #notif-request .left { display: flex; align-items: center; gap: 12px; }
+  #notif-request .bell { font-size: 24px; }
+  #notif-request .info strong { display: block; font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  #notif-request .info span { font-size: 12px; color: var(--muted); }
+  #notif-request button {
+    background: var(--q2-color);
+    color: #000;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 100px;
+    font-family: 'Onest', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  #notif-request button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(255,165,2,0.4);
+  }
+
+  /* GRID */
+  .matrix-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 20px;
+  }
+  @media (max-width: 680px) {
+    .matrix-grid { grid-template-columns: 1fr; }
+  }
+
+  /* QUADRANT CARD */
+  .quadrant {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 0.3s;
+    animation: fadeUp 0.5s ease both;
+  }
+  .quadrant:nth-child(1) { animation-delay: 0.05s; }
+  .quadrant:nth-child(2) { animation-delay: 0.15s; }
+  .quadrant:nth-child(3) { animation-delay: 0.25s; }
+  .quadrant:nth-child(4) { animation-delay: 0.35s; }
+
+  .quadrant::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .q1::before { background: var(--q1-color); box-shadow: 0 0 20px var(--q1-glow); }
+  .q2::before { background: var(--q2-color); box-shadow: 0 0 20px var(--q2-glow); }
+  .q3::before { background: var(--q3-color); box-shadow: 0 0 20px var(--q3-glow); }
+  .q4::before { background: var(--q4-color); box-shadow: 0 0 20px var(--q4-glow); }
+
+  .q1:hover { box-shadow: 0 0 40px var(--q1-glow), 0 8px 32px rgba(0,0,0,0.3); }
+  .q2:hover { box-shadow: 0 0 40px var(--q2-glow), 0 8px 32px rgba(0,0,0,0.3); }
+  .q3:hover { box-shadow: 0 0 40px var(--q3-glow), 0 8px 32px rgba(0,0,0,0.3); }
+  .q4:hover { box-shadow: 0 0 40px var(--q4-glow), 0 8px 32px rgba(0,0,0,0.3); }
+
+  /* QUADRANT HEADER */
+  .q-header { display: flex; align-items: flex-start; gap: 12px; }
+  .q-icon {
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .q1 .q-icon { background: var(--q1-soft); }
+  .q2 .q-icon { background: var(--q2-soft); }
+  .q3 .q-icon { background: var(--q3-soft); }
+  .q4 .q-icon { background: var(--q4-soft); }
+
+  .q-title { font-family: 'Unbounded', sans-serif; font-size: 13px; font-weight: 700; line-height: 1.2; margin-bottom: 4px; }
+  .q1 .q-title { color: var(--q1-color); }
+  .q2 .q-title { color: var(--q2-color); }
+  .q3 .q-title { color: var(--q3-color); }
+  .q4 .q-title { color: var(--q4-color); }
+
+  .q-hint { font-size: 11px; color: var(--muted); font-weight: 400; }
+
+  /* INPUT AREA */
+  .task-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .task-input-row input {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'Onest', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .q1 input:focus { border-color: var(--q1-color); background: var(--q1-soft); }
+  .q2 input:focus { border-color: var(--q2-color); background: var(--q2-soft); }
+  .q3 input:focus { border-color: var(--q3-color); background: var(--q3-soft); }
+  .q4 input:focus { border-color: var(--q4-color); background: var(--q4-soft); }
+
+  .task-input-row input::placeholder { color: var(--muted); }
+
+  /* TIME INPUT */
+  .time-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .time-input-row input[type="time"] {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: 'Onest', sans-serif;
+    font-size: 13px;
+    outline: none;
+    width: 120px;
+    transition: border-color 0.2s;
+    color-scheme: dark;
+  }
+  .q1 .time-input-row input[type="time"]:focus { border-color: var(--q1-color); }
+  .q2 .time-input-row input[type="time"]:focus { border-color: var(--q2-color); }
+  .q3 .time-input-row input[type="time"]:focus { border-color: var(--q3-color); }
+  .q4 .time-input-row input[type="time"]:focus { border-color: var(--q4-color); }
+
+  .time-label { font-size: 12px; color: var(--muted); }
+
+  .add-btn {
+    width: 36px; height: 36px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    font-weight: 300;
+    line-height: 1;
+    transition: transform 0.15s, box-shadow 0.15s;
+    flex-shrink: 0;
+    color: #000;
+  }
+  .q1 .add-btn { background: var(--q1-color); }
+  .q2 .add-btn { background: var(--q2-color); }
+  .q3 .add-btn { background: var(--q3-color); }
+  .q4 .add-btn { background: var(--q4-color); }
+  .add-btn:hover { transform: scale(1.1); }
+  .q1 .add-btn:hover { box-shadow: 0 4px 16px var(--q1-glow); }
+  .q2 .add-btn:hover { box-shadow: 0 4px 16px var(--q2-glow); }
+  .q3 .add-btn:hover { box-shadow: 0 4px 16px var(--q3-glow); }
+  .q4 .add-btn:hover { box-shadow: 0 4px 16px var(--q4-glow); }
+
+  /* TASK LIST */
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 14px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 10px;
+    border: 1px solid transparent;
+    animation: slideIn 0.25s ease;
+    transition: background 0.2s, border-color 0.2s;
+    cursor: default;
+  }
+  .task-item:hover { background: rgba(255,255,255,0.06); }
+  .task-item.done { opacity: 0.45; }
+  .task-item.done .task-text { text-decoration: line-through; }
+
+  .task-check {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    border: 2px solid;
+    flex-shrink: 0;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, transform 0.15s;
+    margin-top: 1px;
+  }
+  .q1 .task-check { border-color: var(--q1-color); }
+  .q2 .task-check { border-color: var(--q2-color); }
+  .q3 .task-check { border-color: var(--q3-color); }
+  .q4 .task-check { border-color: var(--q4-color); }
+  .task-check:hover { transform: scale(1.2); }
+  .task-check.checked { color: #000; font-size: 10px; font-weight: 700; }
+  .q1 .task-check.checked { background: var(--q1-color); }
+  .q2 .task-check.checked { background: var(--q2-color); }
+  .q3 .task-check.checked { background: var(--q3-color); }
+  .q4 .task-check.checked { background: var(--q4-color); }
+
+  .task-body { flex: 1; min-width: 0; }
+  .task-text { font-size: 14px; font-weight: 400; line-height: 1.4; word-break: break-word; }
+  .task-time-tag {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .task-delete {
+    background: none; border: none;
+    color: var(--muted); font-size: 16px;
+    cursor: pointer; padding: 0 2px;
+    opacity: 0;
+    transition: opacity 0.2s, color 0.2s;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .task-item:hover .task-delete { opacity: 1; }
+  .task-delete:hover { color: var(--q1-color); }
+
+  .empty-state {
+    text-align: center;
+    padding: 20px 0 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* COUNT BADGE */
+  .count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px; height: 22px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0 6px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .q1 .count-badge { background: var(--q1-soft); color: var(--q1-color); }
+  .q2 .count-badge { background: var(--q2-soft); color: var(--q2-color); }
+  .q3 .count-badge { background: var(--q3-soft); color: var(--q3-color); }
+  .q4 .count-badge { background: var(--q4-soft); color: var(--q4-color); }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 8px 18px;
+    font-size: 13px;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .stat-pill strong { color: var(--text); font-weight: 600; }
+  .stat-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* NOTIFICATION TOAST */
+  #toast-container {
+    position: fixed;
+    top: 24px; right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .toast {
+    background: #1e1e24;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    min-width: 280px;
+    max-width: 340px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    animation: toastIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+    pointer-events: auto;
+  }
+  .toast.out { animation: toastOut 0.3s ease forwards; }
+  .toast-icon { font-size: 22px; flex-shrink: 0; line-height: 1; }
+  .toast-title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .toast-body { font-size: 12px; color: var(--muted); }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(60px) scale(0.9); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  @keyframes toastOut {
+    to { opacity: 0; transform: translateX(60px) scale(0.9); }
+  }
+</style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="app-wrapper">
+  <header>
+    <div class="logo">Матрица<br><span>Эйзенхауэра</span></div>
+    <div class="date-badge" id="date-badge">—</div>
+  </header>
+
+  <!-- Notification request -->
+  <div id="notif-request">
+    <div class="left">
+      <div class="bell">🔔</div>
+      <div class="info">
+        <strong>Включи уведомления</strong>
+        <span>Получай напоминания о своих задачах в нужное время</span>
+      </div>
+    </div>
+    <button onclick="requestNotifications()">Включить</button>
+  </div>
+
+  <div id="notif-banner" class="show" style="display:none">
+    <div class="icon">✅</div>
+    <span>Уведомления включены! Теперь ты будешь получать напоминания о задачах.</span>
+  </div>
+
+  <div id="notif-denied" style="display:none">
+    <div class="icon">🚫</div>
+    <span>Уведомления заблокированы. Разреши их в настройках браузера, чтобы получать напоминания.</span>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--q1-color)"></div>
+      Срочно & Важно: <strong id="cnt-q1">0</strong>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--q2-color)"></div>
+      Важно: <strong id="cnt-q2">0</strong>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--q3-color)"></div>
+      Срочно: <strong id="cnt-q3">0</strong>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--q4-color)"></div>
+      Остальное: <strong id="cnt-q4">0</strong>
+    </div>
+  </div>
+
+  <!-- Grid -->
+  <div class="matrix-grid">
+
+    <!-- Q1 -->
+    <div class="quadrant q1">
+      <div class="q-header">
+        <div class="q-icon">🔥</div>
+        <div>
+          <div class="q-title">СРОЧНО И ВАЖНО <span class="count-badge" id="badge-q1">0</span></div>
+          <div class="q-hint">Сделать прямо сейчас — это твой приоритет №1</div>
+        </div>
+      </div>
+      <div class="time-input-row">
+        <span class="time-label">⏰ Напомнить в</span>
+        <input type="time" id="time-q1">
+      </div>
+      <div class="task-input-row">
+        <input type="text" id="input-q1" placeholder="Добавить срочную задачу..." onkeydown="handleKey(event,'q1')">
+        <button class="add-btn" onclick="addTask('q1')">+</button>
+      </div>
+      <div class="task-list" id="list-q1"></div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="quadrant q2">
+      <div class="q-header">
+        <div class="q-icon">🎯</div>
+        <div>
+          <div class="q-title">ВАЖНО, НО НЕ СРОЧНО <span class="count-badge" id="badge-q2">0</span></div>
+          <div class="q-hint">Запланируй и выдели время — это инвестиция в будущее</div>
+        </div>
+      </div>
+      <div class="time-input-row">
+        <span class="time-label">⏰ Напомнить в</span>
+        <input type="time" id="time-q2">
+      </div>
+      <div class="task-input-row">
+        <input type="text" id="input-q2" placeholder="Добавить важную задачу..." onkeydown="handleKey(event,'q2')">
+        <button class="add-btn" onclick="addTask('q2')">+</button>
+      </div>
+      <div class="task-list" id="list-q2"></div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="quadrant q3">
+      <div class="q-header">
+        <div class="q-icon">📬</div>
+        <div>
+          <div class="q-title">СРОЧНО, НО НЕ ВАЖНО <span class="count-badge" id="badge-q3">0</span></div>
+          <div class="q-hint">Делегируй или сделай быстро — не трать на это много сил</div>
+        </div>
+      </div>
+      <div class="time-input-row">
+        <span class="time-label">⏰ Напомнить в</span>
+        <input type="time" id="time-q3">
+      </div>
+      <div class="task-input-row">
+        <input type="text" id="input-q3" placeholder="Добавить задачу..." onkeydown="handleKey(event,'q3')">
+        <button class="add-btn" onclick="addTask('q3')">+</button>
+      </div>
+      <div class="task-list" id="list-q3"></div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="quadrant q4">
+      <div class="q-header">
+        <div class="q-icon">🌿</div>
+        <div>
+          <div class="q-title">НЕ СРОЧНО И НЕ ВАЖНО <span class="count-badge" id="badge-q4">0</span></div>
+          <div class="q-hint">Можно отложить или вообще отказаться — не трать энергию</div>
+        </div>
+      </div>
+      <div class="time-input-row">
+        <span class="time-label">⏰ Напомнить в</span>
+        <input type="time" id="time-q4">
+      </div>
+      <div class="task-input-row">
+        <input type="text" id="input-q4" placeholder="Добавить задачу..." onkeydown="handleKey(event,'q4')">
+        <button class="add-btn" onclick="addTask('q4')">+</button>
+      </div>
+      <div class="task-list" id="list-q4"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const QUADRANTS = {
+  q1: { label: '🔥 Срочно & Важно',      emoji: '🔥', hint: 'Это критично!' },
+  q2: { label: '🎯 Важно, не срочно',     emoji: '🎯', hint: 'Запланированное дело' },
+  q3: { label: '📬 Срочно, не важно',     emoji: '📬', hint: 'Можно делегировать' },
+  q4: { label: '🌿 Не срочно, не важно',  emoji: '🌿', hint: 'Низкий приоритет' },
+};
+
+let tasks = JSON.parse(localStorage.getItem('eisenhower_tasks') || '{}');
+['q1','q2','q3','q4'].forEach(q => { if (!tasks[q]) tasks[q] = []; });
+
+let scheduledTimers = {};
+
+// --- Date ---
+const now = new Date();
+const days = ['воскресенье','понедельник','вторник','среду','четверг','пятницу','субботу'];
+const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+document.getElementById('date-badge').textContent =
+  `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+
+// --- Save ---
+function save() { localStorage.setItem('eisenhower_tasks', JSON.stringify(tasks)); }
+
+// --- Render ---
+function render() {
+  ['q1','q2','q3','q4'].forEach(q => {
+    const list = document.getElementById(`list-${q}`);
+    const count = tasks[q].filter(t => !t.done).length;
+    document.getElementById(`badge-${q}`).textContent = tasks[q].length;
+    document.getElementById(`cnt-${q}`).textContent = count;
+
+    if (tasks[q].length === 0) {
+      list.innerHTML = `<div class="empty-state">Задач нет — отлично!</div>`;
+      return;
+    }
+
+    list.innerHTML = tasks[q].map((t, i) => `
+      <div class="task-item ${t.done ? 'done' : ''}" id="task-${q}-${i}">
+        <div class="task-check ${t.done ? 'checked' : ''}" onclick="toggleTask('${q}', ${i})">
+          ${t.done ? '✓' : ''}
+        </div>
+        <div class="task-body">
+          <div class="task-text">${escapeHtml(t.text)}</div>
+          ${t.time ? `<div class="task-time-tag">⏰ ${t.time}</div>` : ''}
+        </div>
+        <button class="task-delete" onclick="deleteTask('${q}', ${i})">×</button>
+      </div>
+    `).join('');
+  });
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// --- Add ---
+function addTask(q) {
+  const input = document.getElementById(`input-${q}`);
+  const timeInput = document.getElementById(`time-${q}`);
+  const text = input.value.trim();
+  if (!text) return;
+
+  const time = timeInput.value || null;
+  const task = { text, time, done: false, id: Date.now() };
+  tasks[q].push(task);
+  save();
+  render();
+  input.value = '';
+
+  if (time) scheduleNotification(task, q);
+
+  showToast(QUADRANTS[q].emoji, 'Задача добавлена', text, q);
+}
+
+function handleKey(e, q) {
+  if (e.key === 'Enter') addTask(q);
+}
+
+// --- Toggle ---
+function toggleTask(q, i) {
+  tasks[q][i].done = !tasks[q][i].done;
+  save();
+  render();
+  if (tasks[q][i].done) showToast('✅', 'Выполнено!', tasks[q][i].text, q);
+}
+
+// --- Delete ---
+function deleteTask(q, i) {
+  tasks[q].splice(i, 1);
+  save();
+  render();
+}
+
+// --- NOTIFICATIONS ---
+function requestNotifications() {
+  if (!('Notification' in window)) {
+    alert('Ваш браузер не поддерживает уведомления.');
+    return;
+  }
+  Notification.requestPermission().then(perm => {
+    document.getElementById('notif-request').style.display = 'none';
+    if (perm === 'granted') {
+      document.getElementById('notif-banner').style.display = 'flex';
+      new Notification('🎉 Уведомления включены!', {
+        body: 'Теперь ты будешь получать напоминания о задачах.',
+        icon: '📋'
+      });
+      reScheduleAll();
+    } else {
+      document.getElementById('notif-denied').style.display = 'flex';
+    }
+  });
+}
+
+function scheduleNotification(task, q) {
+  if (Notification.permission !== 'granted' || !task.time) return;
+
+  const [h, m] = task.time.split(':').map(Number);
+  const fire = new Date();
+  fire.setHours(h, m, 0, 0);
+  const delay = fire - Date.now();
+  if (delay <= 0) return;
+
+  const key = `${q}-${task.id}`;
+  clearTimeout(scheduledTimers[key]);
+  scheduledTimers[key] = setTimeout(() => {
+    new Notification(`${QUADRANTS[q].emoji} ${QUADRANTS[q].label}`, {
+      body: `Напоминание: ${task.text}`,
+      icon: '📋',
+      badge: '📋',
+      tag: key,
+    });
+    showToast('🔔', 'Пора выполнить задачу!', task.text, q);
+  }, delay);
+}
+
+function reScheduleAll() {
+  ['q1','q2','q3','q4'].forEach(q => {
+    tasks[q].forEach(t => { if (!t.done) scheduleNotification(t, q); });
+  });
+}
+
+// Auto-init if already granted
+if (Notification.permission === 'granted') {
+  document.getElementById('notif-request').style.display = 'none';
+  document.getElementById('notif-banner').style.display = 'flex';
+  reScheduleAll();
+} else if (Notification.permission === 'denied') {
+  document.getElementById('notif-request').style.display = 'none';
+  document.getElementById('notif-denied').style.display = 'flex';
+}
+
+// --- TOAST ---
+const TOAST_COLORS = { q1: '#ff4757', q2: '#ffa502', q3: '#1e90ff', q4: '#2ed573' };
+
+function showToast(icon, title, body, q) {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.borderLeftColor = TOAST_COLORS[q] || 'var(--border)';
+  el.style.borderLeftWidth = '3px';
+  el.innerHTML = `
+    <div class="toast-icon">${icon}</div>
+    <div>
+      <div class="toast-title">${title}</div>
+      <div class="toast-body">${escapeHtml(body)}</div>
+    </div>
+  `;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 300);
+  }, 3500);
+}
+
+// Init
+render();
+</script>
+</body>
+</html>
